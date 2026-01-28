@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drunk Driving Test - Draw the Line</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 90%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .instructions {
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            opacity: 0.9;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        #gameCanvas {
+            display: block;
+            cursor: crosshair;
+            width: 100%;
+            height: 500px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(238, 90, 36, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(238, 90, 36, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            min-height: 30px;
+        }
+
+        .accuracy-display {
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            color: #333;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            animation: slideIn 0.3s ease;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .modal-content p {
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            line-height: 1.6;
+        }
+
+        .pass {
+            color: #27ae60;
+        }
+
+        .fail {
+            color: #e74c3c;
+        }
+
+        .emergency-message {
+            background: #e74c3c;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+            
+            .game-container {
+                padding: 20px;
+            }
+            
+            #gameCanvas {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <header>
+            <h1>🚗 Drunk Driving Test</h1>
+            <p class="instructions">Draw OVER the spiral line from bottom to top. You need 95% accuracy to pass!</p>
+        </header>
+
+        <div class="canvas-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div class="status" id="status">Click "Start Test" to begin</div>
+        <div class="accuracy-display" id="accuracyDisplay"></div>
+
+        <div class="controls">
+            <button id="startBtn" onclick="startTest()">Start Test</button>
+            <button id="resetBtn" onclick="resetTest()">Reset</button>
+        </div>
+    </div>
+
+    <div class="modal" id="resultModal">
+        <div class="modal-content">
+            <h2 id="resultTitle"></h2>
+            <div id="resultMessage"></div>
+            <button onclick="closeModal()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusElement = document.getElementById('status');
+        const accuracyDisplay = document.getElementById('accuracyDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const modal = document.getElementById('resultModal');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultMessage = document.getElementById('resultMessage');
+
+        let isDrawing = false;
+        let testActive = false;
+        let spiralPath = [];
+        let drawnPath = [];
+        let startPoint = null;
+        let endPoint = null;
+
+        function setupCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        function generateSpiralPath() {
+            spiralPath = [];
+            const centerX = canvas.width / 2;
+            const startY = canvas.height - 50;
+            const endY = 50;
+            const totalHeight = startY - endY;
+            
+            for (let i = 0; i <= 100; i++) {
+                const progress = i / 100;
+                const y = startY - (totalHeight * progress);
+                
+                const amplitude = 80 * (1 - progress * 0.3);
+                const frequency = 4 + progress * 2;
+                const x = centerX + Math.sin(frequency * Math.PI * progress) * amplitude;
+                
+                spiralPath.push({ x, y });
+            }
+            
+            startPoint = spiralPath[0];
+            endPoint = spiralPath[spiralPath.length - 1];
+        }
+
+        function drawSpiral() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw start and end indicators
+            ctx.fillStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.arc(startPoint.x, startPoint.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.arc(endPoint.x, endPoint.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Draw the spiral path
+            ctx.strokeStyle = '#34495e';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            ctx.beginPath();
+            ctx.moveTo(spiralPath[0].x, spiralPath[0].y);
+            for (let i = 1; i < spiralPath.length; i++) {
+                ctx.lineTo(spiralPath[i].x, spiralPath[i].y);
+            }
+            ctx.stroke();
+        }
+
+        function drawUserPath() {
+            if (drawnPath.length < 2) return;
+            
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            ctx.beginPath();
+            ctx.moveTo(drawnPath[0].x, drawnPath[0].y);
+            for (let i = 1; i < drawnPath.length; i++) {
+                ctx.lineTo(drawnPath[i].x, drawnPath[i].y);
+            }
+            ctx.stroke();
+        }
+
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        function getTouchPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.touches[0].clientX - rect.left,
+                y: e.touches[0].clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            if (!testActive) return;
+            
+            const pos = e.type.includes('touch') ? getTouchPos(e) : getMousePos(e);
+            
+            const distToStart = Math.sqrt(
+                Math.pow(pos.x - startPoint.x, 2) + 
+                Math.pow(pos.y - startPoint.y, 2)
+            );
+            
+            if (distToStart > 30) {
+                statusElement.textContent = "❌ Start from the green dot at the bottom!";
+                return;
+            }
+            
+            isDrawing = true;
+            drawnPath = [pos];
+            statusElement.textContent = "✏️ Drawing... follow the path to the red dot!";
+        }
+
+        function draw(e) {
+            if (!isDrawing || !testActive) return;
+            
+            e.preventDefault();
+            const pos = e.type.includes('touch') ? getTouchPos(e) : getMousePos(e);
+            drawnPath.push(pos);
+            
+            drawSpiral();
+            drawUserPath();
+        }
+
+        function stopDrawing() {
+            if (!isDrawing || !testActive) return;
+            
+            isDrawing = false;
+            
+            if (drawnPath.length < 10) {
+                statusElement.textContent = "❌ Path too short. Try again!";
+                return;
+            }
+            
+            const lastPoint = drawnPath[drawnPath.length - 1];
+            const distToEnd = Math.sqrt(
+                Math.pow(lastPoint.x - endPoint.x, 2) + 
+                Math.pow(lastPoint.y - endPoint.y, 2)
+            );
+            
+            if (distToEnd > 30) {
+                statusElement.textContent = "❌ You must reach the red dot at the top!";
+                return;
+            }
+            
+            calculateAccuracy();
+        }
+
+        function calculateAccuracy() {
+            let totalDistance = 0;
+            let deviationScore = 0;
+            
+            for (let i = 0; i < drawnPath.length; i++) {
+                const userPoint = drawnPath[i];
+                let minDistance = Infinity;
+                
+                for (let spiralPoint of spiralPath) {
+                    const distance = Math.sqrt(
+                        Math.pow(userPoint.x - spiralPoint.x, 2) + 
+                        Math.pow(userPoint.y - spiralPoint.y, 2)
+                    );
+                    minDistance = Math.min(minDistance, distance);
+                }
+                
+                deviationScore += minDistance;
+                if (i > 0) {
+                    totalDistance += Math.sqrt(
+                        Math.pow(userPoint.x - drawnPath[i-1].x, 2) + 
+                        Math.pow(userPoint.y - drawnPath[i-1].y, 2)
+                    );
+                }
+            }
+            
+            const averageDeviation = deviationScore / drawnPath.length;
+            const accuracy = Math.max(0, Math.min(100, 100 - (averageDeviation * 2)));
+            
+            accuracyDisplay.textContent = `Accuracy: ${accuracy.toFixed(1)}%`;
+            accuracyDisplay.style.color = accuracy >= 95 ? '#27ae60' : '#e74c3c';
+            
+            testActive = false;
+            showResult(accuracy);
+        }
+
+        function showResult(accuracy) {
+            const passed = accuracy >= 95;
+            
+            if (passed) {
+                resultTitle.textContent = "✅ PASSED!";
+                resultTitle.className = 'pass';
+                resultMessage.innerHTML = `
+                    <p>Congratulations! Your accuracy is ${accuracy.toFixed(1)}%.</p>
+                    <p>You appear to be sober and safe to drive.</p>
+                    <p>🎉 Stay safe on the roads!</p>
+                `;
+            } else {
+                resultTitle.textContent = "❌ FAILED!";
+                resultTitle.className = 'fail';
+                resultMessage.innerHTML = `
+                    <div class="emergency-message">
+                        🚨 EMERGENCY: DO NOT DRIVE! 🚨
+                    </div>
+                    <p>Your accuracy is only ${accuracy.toFixed(1)}% (needs 95%).</p>
+                    <p>You may be impaired. Please call for a ride immediately:</p>
+                    <p><strong>🏠 Call home or a friend</strong></p>
+                    <p><strong>🚗 Call Uber/Lyft</strong></p>
+                    <p><strong>🚕 Call a taxi</strong></p>
+                    <p><strong>Your life and others' lives are at risk!</strong></p>
+                `;
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+            resetTest();
+        }
+
+        function startTest() {
+            testActive = true;
+            drawnPath = [];
+            accuracyDisplay.textContent = '';
+            statusElement.textContent = "🟢 Start drawing from the GREEN dot at the BOTTOM!";
+            startBtn.disabled = true;
+            generateSpiralPath();
+            drawSpiral();
+        }
+
+        function resetTest() {
+            testActive = false;
+            isDrawing = false;
+            drawnPath = [];
+            accuracyDisplay.textContent = '';
+            statusElement.textContent = "Click 'Start Test' to begin";
+            startBtn.disabled = false;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Event listeners
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        window.addEventListener('resize', () => {
+            setupCanvas();
+            if (spiralPath.length > 0) {
+                generateSpiralPath();
+                drawSpiral();
+                drawUserPath();
+            }
+        });
+
+        // Initialize
+        setupCanvas();
+    </script>
+</body>
+</html>
